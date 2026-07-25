@@ -21,6 +21,9 @@ public class RfqDeal
     public int TargetQuantity { get; set; }
     public decimal TargetUnitPrice { get; set; }
 
+    public int FinalQuantity { get; set; }
+    public decimal FinalUnitPrice { get; set; }
+
     [BsonRepresentation(BsonType.String)]
     public RfqStatus Status { get; set; } = RfqStatus.Open;
 
@@ -50,7 +53,6 @@ public class RfqMessage
 public class CreateRfqRequest
 {
     public string BuyerContactId { get; set; } = string.Empty;
-    public string SellerContactId { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public int TargetQuantity { get; set; }
     public decimal TargetUnitPrice { get; set; }

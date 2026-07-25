@@ -61,7 +61,7 @@ public class Sourcing : IAppModule
                 var serviceType = ServiceTypeRegistry.Get("SourcingService");
                 var sourcingService = (SourcingService)scope.ServiceProvider.GetRequiredService(serviceType);
 
-                return await sourcingService.MarkRfqAsAcceptedAsync(payload.RfqId, payload.Quantity, payload.UnitPrice);
+                return await sourcingService.MarkRfqAsAcceptedAsync(payload.RfqId, payload.SellerContactId, payload.Quantity, payload.UnitPrice);
             },
 
             // 2. COMPENSATE: Revert RFQ back to Negotiating state if inventory allocation fails

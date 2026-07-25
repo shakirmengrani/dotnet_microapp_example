@@ -46,7 +46,7 @@ public class SourcingService
         var rfq = new RfqDeal
         {
             BuyerContactId = req.BuyerContactId,
-            SellerContactId = req.SellerContactId,
+            // SellerContactId = req.SellerContactId,
             Sku = req.Sku,
             TargetQuantity = req.TargetQuantity,
             TargetUnitPrice = req.TargetUnitPrice,
@@ -112,7 +112,7 @@ public class SourcingService
         context.SetPayload(new RfqAcceptancePayload
         {
             RfqId = rfq.Id,
-            SellerContactId = rfq.SellerContactId,
+            SellerContactId = req.AcceptedByContactId,
             BuyerContactId = rfq.BuyerContactId,
             Sku = rfq.Sku,
             Quantity = req.FinalQuantity,
@@ -141,14 +141,15 @@ public class SourcingService
     }
 
     // Helper methods used for saga step delegates
-    public async Task<bool> MarkRfqAsAcceptedAsync(string rfqId, int quantity, decimal unitPrice)
+    public async Task<bool> MarkRfqAsAcceptedAsync(string rfqId, string sellerId, int quantity, decimal unitPrice)
     {
         var result = await _rfqs.UpdateOneAsync(
             r => r.Id == rfqId && r.Status != RfqStatus.Accepted,
             Builders<RfqDeal>.Update
                 .Set(r => r.Status, RfqStatus.Accepted)
-                .Set(r => r.TargetQuantity, quantity)
-                .Set(r => r.TargetUnitPrice, unitPrice)
+                .Set(r => r.SellerContactId, sellerId)
+                .Set(r => r.FinalQuantity, quantity)
+                .Set(r => r.FinalUnitPrice, unitPrice)
                 .Set(r => r.ClosedAt, DateTime.UtcNow)
         );
         return result.ModifiedCount > 0;
