@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="brokerage.accounts/brokerage.accounts.csproj" />
+  <Project Path="brokerage.Contract/brokerage.Contract.csproj" />
+  <Project Path="brokerage.core/brokerage.core.csproj" />
+  <Project Path="brokerage.identity/brokerage.identity.csproj" />
+  <Project Path="brokerage.inventory/brokerage.inventory.csproj" />
+  <Project Path="brokerage.order/brokerage.order.csproj" />
+  <Project Path="brokerage.people/brokerage.people.csproj" />
+  <Project Path="brokerage.resilientengine/brokerage.resilientengine.csproj" />
+</Solution>
