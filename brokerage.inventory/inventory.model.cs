@@ -1,17 +1,26 @@
 using System;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
 
 namespace brokerage.inventory;
 
 public class InventoryItem
 {
+    [BsonId]
+    [BsonRepresentation(BsonType.String)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Sku { get; set; } = string.Empty; // e.g., "GOLD-1OZ-999"
+
+    // Multi-tenant & Marketplace Ownership
+    public string OwnerContactId { get; set; } = string.Empty;
+    public string? OrganizationId { get; set; }
+
+    public string Sku { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string Category { get; set; } = "Commodity";
     
-    public int QuantityOnHand { get; set; } = 0;   // Physical items in the vault
-    public int QuantityAllocated { get; set; } = 0;  // Reserved/sold but not yet dispatched
+    public int QuantityOnHand { get; set; } = 0;   
+    public int QuantityAllocated { get; set; } = 0;  
     public int QuantityAvailable => QuantityOnHand - QuantityAllocated;
     
     public decimal UnitCost { get; set; } = 0.00m;
@@ -21,17 +30,19 @@ public class InventoryItem
     public DateTime? UpdatedAt { get; set; }
 }
 
-// 👈 The Immutable Audit Trail Model
 public class InventoryTrailRecord
 {
+    [BsonId]
+    [BsonRepresentation(BsonType.String)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
+    
     public string Sku { get; set; } = string.Empty;
-    public string Action { get; set; } = string.Empty; // e.g., "Stock_Receipt", "Stock_Adjustment", "Allocation", "Release"
-    public int QuantityChange { get; set; } // e.g., +50 or -10
+    public string Action { get; set; } = string.Empty; 
+    public int QuantityChange { get; set; } 
     public int ResultingOnHand { get; set; }
     public int ResultingAllocated { get; set; }
     public string Reason { get; set; } = string.Empty;
-    public string? ReferenceId { get; set; } // e.g., Linked Purchase Order ID, Client Order ID, or General Ledger Journal Entry ID
+    public string? ReferenceId { get; set; } 
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 }
 
@@ -47,4 +58,13 @@ public class StockAllocationRequest
     public int QuantityToAllocate { get; set; }
     public string Reason { get; set; } = string.Empty;
     public string? ReferenceId { get; set; }
+}
+public class RfqAcceptancePayload
+{
+    public string RfqId { get; set; } = string.Empty;
+    public string SellerContactId { get; set; } = string.Empty;
+    public string BuyerContactId { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
 }

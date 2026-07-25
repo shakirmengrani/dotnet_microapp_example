@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
+using System.Text.Json;
 
 namespace brokerage.resilientengine.Models;
 
@@ -30,4 +31,24 @@ public class TransactionContext
     
     [BsonElement("historyLog")]
     public List<string> HistoryLog { get; set; } = new();
+}
+
+
+
+public static class TransactionContextExtensions
+{
+    // Serialize any object directly into DataPayload string
+    public static void SetPayload<T>(this TransactionContext ctx, T data)
+    {
+        ctx.DataPayload = JsonSerializer.Serialize(data);
+    }
+
+    // Deserialize DataPayload string into strong C# type
+    public static T GetPayload<T>(this TransactionContext ctx) where T : new()
+    {
+        if (string.IsNullOrWhiteSpace(ctx.DataPayload))
+            return new T();
+
+        return JsonSerializer.Deserialize<T>(ctx.DataPayload) ?? new T();
+    }
 }

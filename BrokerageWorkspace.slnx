@@ -7,4 +7,5 @@
   <Project Path="brokerage.order/brokerage.order.csproj" />
   <Project Path="brokerage.people/brokerage.people.csproj" />
   <Project Path="brokerage.resilientengine/brokerage.resilientengine.csproj" />
+  <Project Path="brokerage.sourcing/brokerage.sourcing.csproj" />
 </Solution>

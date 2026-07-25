@@ -1,4 +1,7 @@
-﻿using brokerage.Contract;
+﻿using System;
+using brokerage.Contract;
+using brokerage.resilientengine.Engine;
+using brokerage.resilientengine.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -35,7 +38,7 @@ public class Inventory : IAppModule
             return item is not null ? Results.Ok(item) : Results.NotFound();
         });
 
-        // 3. GET SKU AUDIT TRAIL ledger (New 👈)
+        // 3. GET SKU AUDIT TRAIL ledger
         group.MapGet("/{sku}/trail", async (string sku, InventoryService service) =>
         {
             var trail = await service.GetItemTrailAsync(sku);
@@ -59,5 +62,47 @@ public class Inventory : IAppModule
         {
             return await service.AllocateStockAsync(sku, req.QuantityToAllocate, req.Reason, req.ReferenceId);
         });
+    }
+
+    // 🌟 REGISTER WORKFLOW DELEGATES FOR RESILIENT SAGA ENGINE
+    public override void RegisterWorkflowSteps(ResilientDelegateEngine engine, IServiceProvider serviceProvider)
+    {
+        engine.RegisterStep(
+            workflowKey: "RFQ_ACCEPTANCE_WORKFLOW",
+            stepName: "ReserveInventoryStock",
+            
+            // 1. EXECUTE STEP
+            execute: async (TransactionContext ctx) =>
+            {
+                var payload = ctx.GetPayload<RfqAcceptancePayload>();
+
+                using var scope = serviceProvider.CreateScope();
+                var inventoryService = ServiceTypeRegistry.Get("InventoryService");
+                
+                return await (Task<bool>)inventoryService.GetMethod("ReserveAndFulfillOrderAsync")?.Invoke(inventoryService, new object?[] {
+                    payload.SellerContactId,
+                    payload.BuyerContactId,
+                    payload.Sku,
+                    payload.Quantity,
+                    payload.RfqId
+                })!;
+            },
+
+            // 2. COMPENSATE STEP
+            compensate: async (TransactionContext ctx) =>
+            {
+                var payload = ctx.GetPayload<RfqAcceptancePayload>();
+
+                using var scope = serviceProvider.CreateScope();
+                var inventoryService = ServiceTypeRegistry.Get("InventoryService");
+                
+                await (Task<IResult>)inventoryService.GetMethod("AdjustStockAsync")?.Invoke(inventoryService, new object?[] {
+                    payload.Sku,
+                    -payload.Quantity,
+                    $"Rollback RFQ transaction {payload.RfqId}",
+                    payload.RfqId
+                })!; 
+            }
+        );
     }
 }
