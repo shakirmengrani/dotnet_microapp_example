@@ -1,39 +1,41 @@
 using System;
 using System.Collections.Generic;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
 using System.Text.Json;
 
 namespace brokerage.resilientengine.Models;
 
-public class TransactionContext
+public enum DelegateState
 {
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
-    public string Id { get; set; } = string.Empty;
-    
-    // 🌟 NEW: Track which specific workflow sequence this context instance belongs to
-    [BsonElement("workflowKey")]
-    public string WorkflowKey { get; set; } = string.Empty;
-    
-    [BsonElement("referenceId")]
-    public string ReferenceId { get; set; } = string.Empty;
-    
-    [BsonElement("currentStep")]
-    public int CurrentStep { get; set; } = 0;
-    
-    [BsonElement("state")]
-    [BsonRepresentation(BsonType.String)]
-    public DelegateState State { get; set; } = DelegateState.Pending;
-    
-    [BsonElement("dataPayload")]
-    public string DataPayload { get; set; } = string.Empty;
-    
-    [BsonElement("historyLog")]
-    public List<string> HistoryLog { get; set; } = new();
+    Pending,
+    Executing,
+    Completed,
+    Failed,
+    Compensated
 }
 
+public class TransactionContext
+{
+    // PostgreSQL Primary Key (Guid)
+    public Guid Id { get; set; } = Guid.NewGuid();
+    
+    // Workflow tracking keys
+    public string WorkflowKey { get; set; } = string.Empty;
+    public string ReferenceId { get; set; } = string.Empty;
+    
+    public int CurrentStep { get; set; } = 0;
+    
+    // Store Enum as String or Int in DB
+    public DelegateState State { get; set; } = DelegateState.Pending;
+    
+    // Native JSON String (Stored as jsonb in Postgres)
+    public string DataPayload { get; set; } = string.Empty;
+    
+    // JSON or List column mapping
+    public List<string> HistoryLog { get; set; } = new();
 
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAt { get; set; }
+}
 
 public static class TransactionContextExtensions
 {

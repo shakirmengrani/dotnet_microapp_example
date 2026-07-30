@@ -4,7 +4,6 @@
 [Bb]in/
 [Oo]bj/
 *.suo
-*.user
 *.userosscache
 *.sln.docstates
 
@@ -56,7 +55,8 @@ mongod.lock
 *.log
 # Local Mongo data dump directory
 /data/db/
-
+postgres_data/
+pgadmin_data/
 ## ----------------------------------------------------------------------
 ## Secrets, Environment Configurations, and Overrides
 ## ----------------------------------------------------------------------

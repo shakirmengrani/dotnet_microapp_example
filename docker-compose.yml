@@ -5,16 +5,41 @@ services:
       - "5000:8080"      # Web API
       - "5001:5001"      # Optional: For attaching a remote debugger
     environment:
-      - ConnectionStrings__MongoDb=mongodb://db_user:db_pass@mongodb:27017/odoo_db?authSource=admin
+      # - ConnectionStrings__MongoDb=mongodb://db_user:db_pass@mongodb:27017/odoo_db?authSource=admin
+      - ConnectionStrings__Postgres=Host=db;Port=5432;Database=brokerage_db;Username=app;Password=postgres_secure_password;
     volumes:
       # Mount the full source tree so the SDK can watch for changes
       - .:/app
     command: "sleep infinity"
     depends_on:
-      - mongodb
-
-  mongodb:
-    image: mongo:8
+      - db
+  db:
+    image: postgres:16-alpine
     environment:
-      MONGO_INITDB_ROOT_USERNAME: db_user
-      MONGO_INITDB_ROOT_PASSWORD: db_pass
+      - POSTGRES_USER=app
+      - POSTGRES_PASSWORD=postgres_secure_password
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    ports:
+      - "5050:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@example.com
+      - PGADMIN_DEFAULT_PASSWORD=Shakir123
+    volumes:
+      - ./pgadmin_data:/var/lib/pgadmin
+
+  # mongodb:
+  #   image: mongo:8
+  #   environment:
+  #     MONGO_INITDB_ROOT_USERNAME: db_user
+  #     MONGO_INITDB_ROOT_PASSWORD: db_pass

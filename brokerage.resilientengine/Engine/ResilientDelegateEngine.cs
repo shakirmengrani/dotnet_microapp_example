@@ -3,23 +3,24 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using brokerage.resilientengine.Models;
-using MongoDB.Driver;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace brokerage.resilientengine.Engine;
 
 public class ResilientDelegateEngine
 {
-    private readonly IMongoCollection<TransactionContext> _stateCollection;
+    private readonly IServiceScopeFactory _scopeFactory;
     
-    // 🌟 CHANGED: Group pipelines by a distinct workflow key identifier
+    // Pipelines are thread-safe and registered at startup
     private readonly ConcurrentDictionary<string, List<(string StepName, Func<TransactionContext, Task<bool>> Execute, Func<TransactionContext, Task> Compensate)>> _workflows = new();
 
-    public ResilientDelegateEngine(IMongoDatabase database)
+    // 🌟 Inject IServiceScopeFactory to safely create isolated DbContext scopes per execution
+    public ResilientDelegateEngine(IServiceScopeFactory scopeFactory)
     {
-        _stateCollection = database.GetCollection<TransactionContext>("sys_delegate_states");
+        _scopeFactory = scopeFactory;
     }
 
-    // 🌟 CHANGED: Accept a workflowKey parameter during booting wire-up
     public void RegisterStep(string workflowKey, string stepName, Func<TransactionContext, Task<bool>> execute, Func<TransactionContext, Task> compensate)
     {
         var pipeline = _workflows.GetOrAdd(workflowKey, _ => new());
@@ -33,8 +34,17 @@ public class ResilientDelegateEngine
             throw new ArgumentException($"Workflow type '{workflowKey}' was not registered by any loaded addon modules.");
         }
 
-        ctx.State = DelegateState.Running;
-        await _stateCollection.InsertOneAsync(ctx);
+        ctx.WorkflowKey = workflowKey;
+        ctx.State = DelegateState.Executing;
+        ctx.CreatedAt = DateTime.UtcNow;
+
+        // Persist initial state
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DbContext>();
+            db.Set<TransactionContext>().Add(ctx);
+            await db.SaveChangesAsync();
+        }
 
         while (ctx.CurrentStep < pipeline.Count)
         {
@@ -60,7 +70,7 @@ public class ResilientDelegateEngine
         }
 
         ctx.State = DelegateState.Completed;
-        await _stateCollection.ReplaceOneAsync(w => w.Id == ctx.Id, ctx);
+        await UpdateCheckpointAsync(ctx, "Workflow completed successfully.");
         return true;
     }
 
@@ -69,7 +79,8 @@ public class ResilientDelegateEngine
         TransactionContext ctx, 
         string failureReason)
     {
-        ctx.State = DelegateState.Compensating;
+        // 🌟 Fix state transition tracking during rollbacks
+        ctx.State = DelegateState.Executing; // Remains in processing/executing mode until finished
         ctx.HistoryLog.Add($"❌ Failure: {failureReason}. Initiating rollback sequence.");
         ctx.CurrentStep--; 
 
@@ -92,13 +103,20 @@ public class ResilientDelegateEngine
         }
 
         ctx.State = DelegateState.Failed;
-        await _stateCollection.ReplaceOneAsync(w => w.Id == ctx.Id, ctx);
+        await UpdateCheckpointAsync(ctx, "Workflow failed after rollback attempt.");
         return false;
     }
 
     private async Task UpdateCheckpointAsync(TransactionContext ctx, string logEntry)
     {
         ctx.HistoryLog.Add($"[{DateTime.UtcNow:HH:mm:ss}] {logEntry}");
-        await _stateCollection.ReplaceOneAsync(w => w.Id == ctx.Id, ctx);
+        ctx.UpdatedAt = DateTime.UtcNow;
+
+        // 🌟 Save checkpoint using an isolated DbContext scope to avoid thread conflicts
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        db.Set<TransactionContext>().Update(ctx);
+        await db.SaveChangesAsync();
     }
 }

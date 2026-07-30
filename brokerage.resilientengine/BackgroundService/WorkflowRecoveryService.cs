@@ -1,48 +1,57 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using brokerage.resilientengine.Engine;
 using brokerage.resilientengine.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using MongoDB.Driver;
 
 namespace brokerage.resilientengine.BackgroundServices;
 
 public class WorkflowRecoveryService : IHostedService
 {
-    private readonly IMongoCollection<TransactionContext> _stateCollection;
-    private readonly ResilientDelegateEngine _engine;
+    private readonly IServiceScopeFactory _scopeFactory;
 
-    public WorkflowRecoveryService(IMongoDatabase database, ResilientDelegateEngine engine)
+    public WorkflowRecoveryService(IServiceScopeFactory scopeFactory)
     {
-        _stateCollection = database.GetCollection<TransactionContext>("sys_delegate_states");
-        _engine = engine;
+        _scopeFactory = scopeFactory;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        // Find any transaction contexts left hanging in a Running or Compensating state on boot
-        var strandedWorkflows = await _stateCollection
-            .Find(w => w.State == DelegateState.Running || w.State == DelegateState.Compensating)
-            .ToListAsync(cancellationToken);
-
-        foreach (var workflow in strandedWorkflows)
+        // 1. Create a scoped container to query EF Core safely on host boot
+        using (var scope = _scopeFactory.CreateScope())
         {
-            // 🚀 Fire-and-forget recovery loop pass on a clean thread pool background frame
-            _ = Task.Run(async () => 
+            var db = scope.ServiceProvider.GetRequiredService<DbContext>();
+
+            // 🌟 FIX 1: Query stranded 'Executing' workflows (unfinished active tasks)
+            var strandedWorkflows = await db.Set<TransactionContext>()
+                .Where(w => w.State == DelegateState.Executing)
+                .ToListAsync(cancellationToken);
+
+            foreach (var workflow in strandedWorkflows)
             {
-                try
+                var workflowCopy = workflow;
+
+                // 🌟 FIX 2: Spin off task without passing raw cancellation token to Task.Run overload
+                _ = Task.Run(async () =>
                 {
-                    // Aligned directly to match your fixed engine method signature:
-                    // public async Task<bool> RunAsync(string workflowKey, TransactionContext ctx)
-                    await _engine.RunAsync(workflow.WorkflowKey, workflow);
-                }
-                catch (Exception ex)
-                {
-                    // Catch-all safety boundary so background faults can be audited without killing the app host process
-                    Console.WriteLine($"[CRITICAL] Background recovery failed for Workflow {workflow.Id}: {ex.Message}");
-                }
-            }, cancellationToken);
+                    try
+                    {
+                        using var innerScope = _scopeFactory.CreateScope();
+                        var engine = innerScope.ServiceProvider.GetRequiredService<ResilientDelegateEngine>();
+
+                        // Resume stranded workflow execution
+                        await engine.RunAsync(workflowCopy.WorkflowKey, workflowCopy);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[CRITICAL] Background recovery failed for Workflow {workflowCopy.Id}: {ex.Message}");
+                    }
+                });
+            }
         }
     }
 
