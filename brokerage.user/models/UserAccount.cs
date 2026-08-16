@@ -30,6 +30,9 @@ public class UserAccount
     // Navigation Properties
     public UserKycProfile? KycProfile { get; set; }
     public List<UserOtp> Otps { get; set; } = new();
+
+    // Authorization Navigation
+    public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 }
 
 public class UserOtp
@@ -48,4 +51,23 @@ public class UserOtp
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public UserAccount User { get; set; } = null!;
+}
+
+
+public class Role
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = string.Empty; // e.g. "Admin", "Trader", "Compliance"
+    public string Description { get; set; } = string.Empty;
+
+    public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
+}
+
+public class UserRole
+{
+    public Guid UserId { get; set; }
+    public UserAccount User { get; set; } = null!;
+
+    public Guid RoleId { get; set; }
+    public Role Role { get; set; } = null!;
 }

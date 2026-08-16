@@ -24,9 +24,10 @@ public record LoginRequest(
 public record AuthResponse(
     string Token,
     Guid UserId,
+    string Role,
     string Email,
-    bool IsPhoneVerified,
-    string KycStatus
+    bool KycStatus,
+    DateTime ExpiresAt
 );
 
 // ==========================================

@@ -9,10 +9,12 @@ namespace brokerage.user;
 public class UserService
 {
     private readonly DbContext _db;
+    private readonly IJwtTokenService _jwtTokenService;
 
-    public UserService(DbContext db)
+    public UserService(DbContext db, IJwtTokenService jwtTokenService)
     {
         _db = db;
+        _jwtTokenService = jwtTokenService;
     }
 
     // ==========================================
@@ -37,6 +39,29 @@ public class UserService
         };
 
         _db.Set<UserAccount>().Add(user);
+
+        // Fetch default 'Trader' role or create if not present
+        var defaultRole = await _db.Set<Role>().FirstOrDefaultAsync(r => r.Name == "Trader");
+        if (defaultRole == null)
+        {
+            defaultRole = new Role
+            {
+                Name = "Trader",
+                Description = "Standard Retail Trader"
+            };
+            _db.Set<Role>().Add(defaultRole);
+        }
+
+        // Assign UserRole
+        var userRole = new UserRole
+        {
+            UserId = user.Id,
+            RoleId = defaultRole.Id,
+            User = user,
+            Role = defaultRole
+        };
+
+        _db.Set<UserRole>().Add(userRole);
 
         // Generate Registration OTP
         var (rawOtp, hashedOtp) = GenerateCryptoOtp();
@@ -97,20 +122,33 @@ public class UserService
         return (true, "OTP verified successfully.");
     }
 
-    public async Task<UserAccount?> ValidateCredentialsAsync(string email, string password)
+    public async Task<(bool Success, AuthResponse? Response, string Message)> LoginAsync(LoginRequest req)
     {
-        string normalizedEmail = email.ToLowerInvariant().Trim();
+        string normalizedEmail = req.Email.ToLowerInvariant().Trim();
         var user = await _db.Set<UserAccount>()
             .Include(u => u.KycProfile)
+            .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role)
             .FirstOrDefaultAsync(u => u.Email == normalizedEmail);
 
-        if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
-            return null;
+        if (user == null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
+            return (false, null, "Invalid email or password.");
+
+        if (!user.IsActive)
+            return (false, null, "Account is deactivated.");
 
         user.LastLoginAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        return user;
+        // Generate token including assigned roles
+        var (token, expiresAt) = _jwtTokenService.GenerateToken(user);
+        KycStatus kycStatus = user.KycProfile?.Status ?? KycStatus.Unverified;
+
+        // Fetch primary role name for response
+        string primaryRole = user.UserRoles.FirstOrDefault()?.Role.Name ?? "Trader";
+
+        var authResponse = new AuthResponse(token, user.Id, primaryRole, user.Email, kycStatus == KycStatus.Approved, expiresAt);
+        return (true, authResponse, "Login successful.");
     }
 
     // ==========================================

@@ -17,7 +17,7 @@ namespace brokerage.core.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -69,6 +69,30 @@ namespace brokerage.core.Migrations
                     b.HasIndex("WorkflowKey");
 
                     b.ToTable("engine_transaction_contexts", (string)null);
+                });
+
+            modelBuilder.Entity("brokerage.user.Models.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Role");
                 });
 
             modelBuilder.Entity("brokerage.user.Models.UserAccount", b =>
@@ -320,6 +344,21 @@ namespace brokerage.core.Migrations
                     b.ToTable("user_otps", (string)null);
                 });
 
+            modelBuilder.Entity("brokerage.user.Models.UserRole", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("UserRole");
+                });
+
             modelBuilder.Entity("brokerage.user.Models.UserAddress", b =>
                 {
                     b.HasOne("brokerage.user.Models.UserKycProfile", "KycProfile")
@@ -364,11 +403,37 @@ namespace brokerage.core.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("brokerage.user.Models.UserRole", b =>
+                {
+                    b.HasOne("brokerage.user.Models.Role", "Role")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("brokerage.user.Models.UserAccount", "User")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("brokerage.user.Models.Role", b =>
+                {
+                    b.Navigation("UserRoles");
+                });
+
             modelBuilder.Entity("brokerage.user.Models.UserAccount", b =>
                 {
                     b.Navigation("KycProfile");
 
                     b.Navigation("Otps");
+
+                    b.Navigation("UserRoles");
                 });
 
             modelBuilder.Entity("brokerage.user.Models.UserKycProfile", b =>

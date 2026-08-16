@@ -7,6 +7,7 @@ public static class UserAccountEntityConfiguration
 {
     public static void ConfigureUserAccountEntities(this ModelBuilder modelBuilder)
     {
+      Console.WriteLine("Configuring User Account Entities...");       
         // ==========================================
         // 1. User Account Entity Mapping
         // ==========================================
@@ -209,5 +210,39 @@ public static class UserAccountEntityConfiguration
                   .HasForeignKey(a => a.KycProfileId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<Role>(builder =>
+        {
+              // Primary Key
+            builder.HasKey(r => r.Id);
+
+            // Column Constraints
+            builder.Property(r => r.Name)
+                  .IsRequired()
+                  .HasMaxLength(50);
+
+            builder.Property(r => r.Description)
+                  .HasMaxLength(250);
+
+            // Unique Index (Prevents duplicate role names)
+            builder.HasIndex(r => r.Name)
+                  .IsUnique();
+        });
+
+        modelBuilder.Entity<UserRole>(builder =>
+        {
+            builder.HasKey(ur => new { ur.UserId, ur.RoleId });
+
+            builder.HasOne(ur => ur.User)
+                  .WithMany(u => u.UserRoles)
+                  .HasForeignKey(ur => ur.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasOne(ur => ur.Role)
+                  .WithMany(r => r.UserRoles)
+                  .HasForeignKey(ur => ur.RoleId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
     }
 }

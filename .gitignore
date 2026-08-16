@@ -57,6 +57,7 @@ mongod.lock
 /data/db/
 postgres_data/
 pgadmin_data/
+addons/
 ## ----------------------------------------------------------------------
 ## Secrets, Environment Configurations, and Overrides
 ## ----------------------------------------------------------------------
