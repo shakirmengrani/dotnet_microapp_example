@@ -2,4 +2,5 @@
   <Project Path="brokerage.Contract/brokerage.Contract.csproj" />
   <Project Path="brokerage.core/brokerage.core.csproj" />
   <Project Path="brokerage.resilientengine/brokerage.resilientengine.csproj" />
+  <Project Path="brokerage.user/brokerage.user.csproj" />
 </Solution>

@@ -57,7 +57,10 @@ builder.Services.AddSingleton(addonLoader);
 // 3. Register PostgreSQL Database (Injects AddonModuleLoader to apply module entities in OnModelCreating)
 builder.Services.AddDbContext<Database>((serviceProvider, options) =>
 {
-    options.UseNpgsql(connectionString, opt => opt.MigrationsHistoryTable("__EFMigrationsHistory", "suppressed"));
+    options.UseNpgsql(connectionString, (opt) =>
+    {
+     opt.MigrationsHistoryTable("__EFMigrationsHistory", "suppressed");
+    });
 });
 
 // Forward base DbContext to concrete Database for ResilientDelegateEngine
