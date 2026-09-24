@@ -56,7 +56,8 @@ mongod.lock
 *.log
 # Local Mongo data dump directory
 /data/db/
-
+/pgadmin_data/
+/postgres_data/
 ## ----------------------------------------------------------------------
 ## Secrets, Environment Configurations, and Overrides
 ## ----------------------------------------------------------------------
